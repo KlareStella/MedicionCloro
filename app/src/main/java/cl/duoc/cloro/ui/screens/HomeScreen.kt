@@ -2,10 +2,12 @@
 
 package cl.duoc.cloro.ui.screens
 
+import cl.duoc.cloro.model.ClimaActual
 import cl.duoc.cloro.model.Estado
 import cl.duoc.cloro.model.PuntoConEstado
 import cl.duoc.cloro.ui.components.BannerSinConexion
 import cl.duoc.cloro.ui.components.ChipEstado
+import cl.duoc.cloro.repository.ClimaRepository
 import cl.duoc.cloro.ui.components.Pantalla
 import cl.duoc.cloro.ui.theme.colorEstado
 import cl.duoc.cloro.ui.theme.formatoFecha
@@ -13,6 +15,7 @@ import cl.duoc.cloro.ui.theme.nivelTexto
 import cl.duoc.cloro.ui.viewmodel.MainViewModel
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,6 +30,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -64,6 +68,7 @@ fun HomeScreen(
     val simula by vm.simulaOffline.collectAsStateWithLifecycle()
     val sesion by vm.sesion.collectAsStateWithLifecycle()
     val soloProblemas by vm.soloProblemas.collectAsStateWithLifecycle()
+    val clima by vm.clima.collectAsStateWithLifecycle()
     var seleccion by rememberSaveable { mutableStateOf(-1) }
 
     val dosPaneles = ancho != WindowWidthSizeClass.Compact
@@ -110,6 +115,8 @@ fun HomeScreen(
             )
         }
 
+        TarjetaClima(clima)
+
         if (dosPaneles) {
             Row(Modifier.weight(1f)) {
                 ListaPuntos(visibles, soloProblemas, idSeleccionado, Modifier.weight(1f)) { seleccion = it }
@@ -123,6 +130,44 @@ fun HomeScreen(
             }
         } else {
             ListaPuntos(visibles, soloProblemas, null, Modifier.weight(1f)) { onPunto(it) }
+        }
+    }
+}
+
+@Composable
+private fun TarjetaClima(clima: ClimaActual?) {
+    val temperatura = clima?.temperatura
+    Card(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 4.dp)
+            .animateContentSize()
+    ) {
+        Row(
+            Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Icon(Icons.Filled.WbSunny, contentDescription = null)
+            Column {
+                Text("Clima en la zona", style = MaterialTheme.typography.titleSmall)
+                if (temperatura == null) {
+                    Text("Clima no disponible", style = MaterialTheme.typography.bodySmall)
+                } else {
+                    val humedad = clima?.humedad?.let { " · humedad ${it.toInt()}%" } ?: ""
+                    Text(
+                        "${"%.1f".format(temperatura)} °C$humedad",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    if (temperatura >= ClimaRepository.TEMPERATURA_ALTA) {
+                        Text(
+                            "Calor alto: el cloro se disipa más rápido",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
         }
     }
 }

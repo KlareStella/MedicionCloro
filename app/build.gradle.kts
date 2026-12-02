@@ -1,7 +1,17 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("com.google.devtools.ksp")
+}
+
+// IP del PC donde corren los microservicios (solo para el teléfono físico).
+// Se define en local.properties:  ms.host=192.168.1.50
+val msHost: String = Properties().let { props ->
+    val archivo = rootProject.file("local.properties")
+    if (archivo.exists()) archivo.inputStream().use { props.load(it) }
+    props.getProperty("ms.host", "192.168.1.100")
 }
 
 android {
@@ -14,6 +24,7 @@ android {
         targetSdk = 34
         versionCode = 1
         versionName = "1.0"
+        buildConfigField("String", "MS_HOST", "\"$msHost\"")
     }
     buildTypes { release { isMinifyEnabled = false } }
     compileOptions {
@@ -21,7 +32,10 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
     composeOptions { kotlinCompilerExtensionVersion = "1.5.14" }
     packaging { resources { excludes += "/META-INF/{AL2.0,LGPL2.1}" } }
 }

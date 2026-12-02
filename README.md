@@ -12,8 +12,8 @@ MVP Android (Kotlin + Jetpack Compose) para consultar niveles de cloro libre por
 cl.duoc.cloro
 ├── model/        Entidades, enums, DTOs (Models.kt, Dtos.kt)
 ├── data/local    Room (Db.kt)
-├── data/remote   Retrofit + API simulada (Remote.kt)
-├── repository/   ClorRepository, PreferenciasRepository (DataStore)
+├── data/remote   Retrofit: microservicios propios + API externa (Remote.kt, Servidores.kt)
+├── repository/   ClorRepository (microservicios + Room), ClimaRepository (API externa), PreferenciasRepository
 ├── notif/        Notificaciones + WorkManager
 └── ui/
     ├── theme/  components/  navigation/  screens/  viewmodel/
@@ -25,7 +25,8 @@ cl.duoc.cloro
 | Navegación | Navigation Compose + `AppRoutes`; Drawer lateral, barra inferior y TopAppBar |
 | Gestión de estado | ViewModels con StateFlow (`MainViewModel`, `LoginViewModel`, `AccionViewModel`) |
 | Persistencia local | Room/SQLite con CRUD de acciones (datos) + DataStore (sesión y preferencia "solo fuera de rango") |
-| Consumo de API | Retrofit + OkHttp; `MockInterceptor` responde datos ficticios |
+| Microservicios propios | Retrofit contra Spring Boot (`ms-mediciones`, `ms-acciones`); CRUD completo de acciones |
+| API externa | Open-Meteo (clima) vía Retrofit, mostrada en la tarjeta de *Puntos* |
 | Notificaciones | Notificación local al detectar valor fuera de rango; WorkManager cada 15 min |
 | Conectividad intermitente | Siempre se muestra lo guardado en Room; banner animado "Sin conexión" |
 
@@ -44,12 +45,33 @@ La clave del formulario es solo de práctica (no se valida contra un servidor).
 
 ## Demo
 - Nube tachada (barra superior de *Puntos*): simula pérdida de conexión.
-- Actualizar: consulta la API simulada; los valores cambian cada 5 minutos.
+- Actualizar: consulta los microservicios; `ms-mediciones` simula un sensor que agrega una lectura cada 5 minutos.
 - Puntos 2, 4 y 7 tienden a salir de rango (alertas y notificaciones).
 - Rangos en `model/Models.kt` (`Rangos`): normal 0,30–1,50 ppm. Son referenciales; ajústalos si tu docente indica otros.
 
-## Usar una API real
-En `ClorApp.kt` quitar `.addInterceptor(MockInterceptor())` y cambiar `baseUrl` (endpoints `GET puntos` y `GET mediciones`).
+## Microservicios y API externa
+
+### Endpoints
+| Origen | Método y ruta | Uso en la app |
+|---|---|---|
+| `ms-mediciones` :8081 | `GET /api/puntos` | Lista de puntos |
+| `ms-mediciones` :8081 | `GET /api/mediciones?horas=48` | Mediciones para el Home, historial y alertas |
+| `ms-acciones` :8082 | `GET /api/acciones` | Sincroniza la bitácora |
+| `ms-acciones` :8082 | `POST /api/acciones` | Registrar acción |
+| `ms-acciones` :8082 | `PUT /api/acciones/{id}` | Editar acción |
+| `ms-acciones` :8082 | `DELETE /api/acciones/{id}` | Eliminar acción |
+| Open-Meteo (externa) | `GET https://api.open-meteo.com/v1/forecast?latitude=..&longitude=..&current=temperature_2m,relative_humidity_2m` | Tarjeta de clima en *Puntos* |
+
+Los microservicios están en la carpeta `microservicios/` (Spring Boot 3, Java 17, H2 en archivo o MySQL). Su README explica cómo ejecutarlos.
+
+### Pasos para ejecutar
+1. Levantar `ms-mediciones` y `ms-acciones` (puertos 8081 y 8082) desde IntelliJ.
+2. **Emulador:** no requiere configuración; la app detecta que es un emulador y usa `10.0.2.2`.
+3. **Teléfono físico:** conectar el teléfono a la misma red Wi‑Fi del PC y escribir la IP del PC en `local.properties` (archivo que no se sube a Git):
+   `ms.host=192.168.1.50`. Luego volver a compilar la app. Si no conecta, permitir los puertos 8081 y 8082 en el firewall de Windows.
+4. Ejecutar la app. Si los microservicios no responden, se muestra lo último guardado en Room y el banner "Sin conexión".
+
+Las acciones se crean, editan y eliminan en el servidor; Room guarda una copia para consulta sin conexión.
 
 ## Cumplimiento de la rúbrica (IE)
 | IE | Dónde se cumple |
