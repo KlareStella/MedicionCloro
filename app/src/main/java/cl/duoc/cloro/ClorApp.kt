@@ -1,10 +1,14 @@
 package cl.duoc.cloro
 
 import cl.duoc.cloro.data.local.ClorDb
+import cl.duoc.cloro.data.remote.AccionesApi
+import cl.duoc.cloro.data.remote.ClimaApi
 import cl.duoc.cloro.data.remote.ClorApi
-import cl.duoc.cloro.data.remote.MockInterceptor
+import cl.duoc.cloro.data.remote.Servidores
+import cl.duoc.cloro.data.remote.SinConexionInterceptor
 import cl.duoc.cloro.notif.ChequeoCloroWorker
 import cl.duoc.cloro.notif.Notificador
+import cl.duoc.cloro.repository.ClimaRepository
 import cl.duoc.cloro.repository.ClorRepository
 import cl.duoc.cloro.repository.PreferenciasRepository
 import android.app.Application
@@ -21,6 +25,9 @@ class ClorApp : Application() {
     lateinit var repo: ClorRepository
         private set
 
+    lateinit var climaRepo: ClimaRepository
+        private set
+
     lateinit var preferencias: PreferenciasRepository
         private set
 
@@ -28,16 +35,23 @@ class ClorApp : Application() {
         super.onCreate()
 
         val cliente = OkHttpClient.Builder()
-            .addInterceptor(MockInterceptor()) // quitar al conectar una API real
+            .connectTimeout(8, TimeUnit.SECONDS)
+            .readTimeout(10, TimeUnit.SECONDS)
+            .addInterceptor(SinConexionInterceptor())
             .build()
-        val api = Retrofit.Builder()
-            .baseUrl("https://api.cloro.simulado/api/")
+
+        fun retrofit(baseUrl: String) = Retrofit.Builder()
+            .baseUrl(baseUrl)
             .client(cliente)
             .addConverterFactory(GsonConverterFactory.create())
             .build()
-            .create(ClorApi::class.java)
 
-        repo = ClorRepository(ClorDb.getDatabase(this).dao(), api)
+        val medicionesApi = retrofit(Servidores.mediciones).create(ClorApi::class.java)
+        val accionesApi = retrofit(Servidores.acciones).create(AccionesApi::class.java)
+        val climaApi = retrofit(Servidores.CLIMA).create(ClimaApi::class.java)
+
+        repo = ClorRepository(ClorDb.getDatabase(this).dao(), medicionesApi, accionesApi)
+        climaRepo = ClimaRepository(climaApi)
         preferencias = PreferenciasRepository(applicationContext)
 
         Notificador.crearCanal(this)

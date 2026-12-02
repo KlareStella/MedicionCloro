@@ -60,6 +60,19 @@ interface ClorDao {
     @Insert
     suspend fun insertAccion(accion: AccionEntity)
 
+    // Sincronización con ms-acciones (el servidor manda los ids)
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAccion(accion: AccionEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAcciones(lista: List<AccionEntity>)
+
+    @Query("DELETE FROM acciones")
+    suspend fun borrarAcciones()
+
+    @Query("DELETE FROM acciones WHERE id NOT IN (:ids)")
+    suspend fun borrarAccionesFueraDe(ids: List<Long>)
+
     @Query("SELECT * FROM acciones ORDER BY timestamp DESC")
     fun todasAcciones(): Flow<List<AccionEntity>>
 

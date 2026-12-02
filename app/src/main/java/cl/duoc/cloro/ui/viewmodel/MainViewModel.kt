@@ -4,6 +4,7 @@ import cl.duoc.cloro.ClorApp
 import cl.duoc.cloro.data.remote.Simulador
 import cl.duoc.cloro.model.AccionEntity
 import cl.duoc.cloro.model.AlertaEntity
+import cl.duoc.cloro.model.ClimaActual
 import cl.duoc.cloro.model.Perfil
 import cl.duoc.cloro.model.PuntoConEstado
 import cl.duoc.cloro.model.Sesion
@@ -22,11 +23,13 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import retrofit2.HttpException
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private val clorApp = app as ClorApp
     private val repo = clorApp.repo
+    private val climaRepo = clorApp.climaRepo
     private val preferencias = clorApp.preferencias
 
     private fun <T> Flow<T>.estado(inicial: T): StateFlow<T> =
@@ -56,6 +59,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _sinConexion = MutableStateFlow(false)
     val sinConexion: StateFlow<Boolean> = _sinConexion.asStateFlow()
 
+    private val _clima = MutableStateFlow<ClimaActual?>(null)
+    val clima: StateFlow<ClimaActual?> = _clima.asStateFlow()
+
     private val _simulaOffline = MutableStateFlow(Simulador.sinConexion)
     val simulaOffline: StateFlow<Boolean> = _simulaOffline.asStateFlow()
 
@@ -75,6 +81,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun acciones(id: Int) = repo.acciones(id)
 
     fun refrescar() {
+        // API externa: independiente de los microservicios propios
+        viewModelScope.launch {
+            climaRepo.actual().onSuccess { _clima.value = it }
+        }
         viewModelScope.launch {
             _cargando.value = true
             repo.refrescar()
@@ -130,9 +140,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     latitud = datos.latitud,
                     longitud = datos.longitud
                 )
-            )
-            mensajes.tryEmit("Acción registrada")
-            onListo()
+            ).onSuccess {
+                mensajes.tryEmit("Acción registrada")
+                onListo()
+            }.onFailure { mensajes.tryEmit(mensajeError(it)) }
         }
     }
 
@@ -147,21 +158,29 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     latitud = datos.latitud,
                     longitud = datos.longitud
                 )
-            )
-            // Si se cambió o quitó la foto, se borra el archivo anterior
-            if (original.fotoUri != null && original.fotoUri != datos.fotoUri) {
-                Evidencias.borrar(getApplication(), original.fotoUri)
-            }
-            mensajes.tryEmit("Cambios guardados")
-            onListo()
+            ).onSuccess {
+                // Si se cambió o quitó la foto, se borra el archivo anterior
+                if (original.fotoUri != null && original.fotoUri != datos.fotoUri) {
+                    Evidencias.borrar(getApplication(), original.fotoUri)
+                }
+                mensajes.tryEmit("Cambios guardados")
+                onListo()
+            }.onFailure { mensajes.tryEmit(mensajeError(it)) }
         }
     }
 
     fun eliminarAccion(accion: AccionEntity) {
         viewModelScope.launch {
             repo.eliminarAccion(accion)
-            Evidencias.borrar(getApplication(), accion.fotoUri)
-            mensajes.tryEmit("Acción eliminada")
+                .onSuccess {
+                    Evidencias.borrar(getApplication(), accion.fotoUri)
+                    mensajes.tryEmit("Acción eliminada")
+                }
+                .onFailure { mensajes.tryEmit(mensajeError(it)) }
         }
     }
+
+    private fun mensajeError(error: Throwable): String =
+        if (error is HttpException) "El servidor rechazó la operación (${error.code()})"
+        else "No se pudo conectar con el servidor. Revisa la conexión e intenta de nuevo"
 }

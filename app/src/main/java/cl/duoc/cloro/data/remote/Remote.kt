@@ -1,83 +1,63 @@
 package cl.duoc.cloro.data.remote
 
+import cl.duoc.cloro.model.AccionDto
+import cl.duoc.cloro.model.ClimaRespuesta
 import cl.duoc.cloro.model.MedicionDto
 import cl.duoc.cloro.model.PuntoDto
-import com.google.gson.Gson
 import okhttp3.Interceptor
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.Protocol
 import okhttp3.Response
-import okhttp3.ResponseBody.Companion.toResponseBody
+import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.GET
+import retrofit2.http.POST
+import retrofit2.http.PUT
+import retrofit2.http.Path
+import retrofit2.http.Query
 import java.io.IOException
-import kotlin.math.max
-import kotlin.math.roundToInt
-import kotlin.random.Random
 
-
+/** Microservicio ms-mediciones (puerto 8081). */
 interface ClorApi {
     @GET("puntos")
     suspend fun puntos(): List<PuntoDto>
 
     @GET("mediciones")
-    suspend fun mediciones(): List<MedicionDto>
+    suspend fun mediciones(@Query("horas") horas: Int): List<MedicionDto>
 }
 
+/** Microservicio ms-acciones (puerto 8082): CRUD de acciones correctivas. */
+interface AccionesApi {
+    @GET("acciones")
+    suspend fun listar(): List<AccionDto>
+
+    @POST("acciones")
+    suspend fun crear(@Body accion: AccionDto): AccionDto
+
+    @PUT("acciones/{id}")
+    suspend fun actualizar(@Path("id") id: Long, @Body accion: AccionDto): AccionDto
+
+    @DELETE("acciones/{id}")
+    suspend fun eliminar(@Path("id") id: Long)
+}
+
+/** API externa pública Open-Meteo (sin API key). */
+interface ClimaApi {
+    @GET("v1/forecast")
+    suspend fun actual(
+        @Query("latitude") latitud: Double,
+        @Query("longitude") longitud: Double,
+        @Query("current") campos: String
+    ): ClimaRespuesta
+}
+
+/** Permite demostrar el modo sin conexión con el botón de la nube tachada. */
 object Simulador {
     @Volatile
     var sinConexion = false
 }
 
-class MockInterceptor : Interceptor {
-    private val gson = Gson()
-    private val json = "application/json".toMediaType()
-
+class SinConexionInterceptor : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
         if (Simulador.sinConexion) throw IOException("Sin conexión (simulada)")
-        Thread.sleep(500) // latencia simulada
-        val request = chain.request()
-        val (codigo, cuerpo) = when (request.url.encodedPath) {
-            "/api/puntos" -> 200 to gson.toJson(MockData.puntos())
-            "/api/mediciones" -> 200 to gson.toJson(MockData.mediciones(System.currentTimeMillis()))
-            else -> 404 to "{}"
-        }
-        return Response.Builder()
-            .request(request)
-            .protocol(Protocol.HTTP_1_1)
-            .code(codigo)
-            .message(if (codigo == 200) "OK" else "No encontrado")
-            .body(cuerpo.toResponseBody(json))
-            .build()
-    }
-}
-
-object MockData {
-    private val granjas = listOf("Granja Los Aromos", "Granja El Roble", "Granja Santa Marta")
-    private val ubicaciones = listOf("Galpón 1", "Galpón 2", "Estanque principal")
-
-    private val base = mapOf(
-        1 to 0.9, 2 to 0.4, 3 to 1.1,
-        4 to 0.28, 5 to 0.85, 6 to 1.0,
-        7 to 1.9, 8 to 0.8, 9 to 1.2
-    )
-
-    fun puntos(): List<PuntoDto> = granjas.flatMapIndexed { gi, granja ->
-        ubicaciones.mapIndexed { ui, ubicacion ->
-            val id = gi * 3 + ui + 1
-            PuntoDto(id, granja, ubicacion, "PM-%02d".format(id))
-        }
-    }
-
-    fun mediciones(ahora: Long): List<MedicionDto> {
-        val minuto = ahora / 60_000L * 60_000L
-        return (1..9).flatMap { id ->
-            (0 until 24).map { i ->
-                val ts = minuto - i * 3_600_000L
-                val rnd = Random(id * 7919L + ts / (5 * 60_000L))
-                val ruido = (rnd.nextDouble() - 0.5) * 0.5
-                val nivel = ((base.getValue(id) + ruido) * 100).roundToInt() / 100.0
-                MedicionDto(id, max(0.0, nivel), ts)
-            }
-        }
+        return chain.proceed(chain.request())
     }
 }
