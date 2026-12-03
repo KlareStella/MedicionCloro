@@ -4,6 +4,7 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("com.google.devtools.ksp")
+    id("jacoco")
 }
 
 // IP del PC donde corren los microservicios (solo para el teléfono físico).
@@ -26,7 +27,10 @@ android {
         versionName = "1.0"
         buildConfigField("String", "MS_HOST", "\"$msHost\"")
     }
-    buildTypes { release { isMinifyEnabled = false } }
+    buildTypes {
+        debug { enableUnitTestCoverage = true }   // genera datos de cobertura al correr los tests
+        release { isMinifyEnabled = false }
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -41,7 +45,13 @@ android {
 
     testOptions {
         unitTests.isReturnDefaultValues = true
+        // Evita el aviso de MockK/ByteBuddy en JDK 21+ (el primer flag evita fallos en JDK 17)
+        unitTests.all {
+            it.jvmArgs("-XX:+IgnoreUnrecognizedVMOptions", "-XX:+EnableDynamicAgentLoading")
+        }
     }
+
+    testCoverage { jacocoVersion = "0.8.12" }
 }
 
 dependencies {
@@ -75,11 +85,36 @@ dependencies {
     implementation("androidx.work:work-runtime-ktx:2.9.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
 
-
+    // Pruebas unitarias
     testImplementation("junit:junit:4.13.2")
     testImplementation("io.mockk:mockk:1.13.12")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.8.1")
 
-    testImplementation("junit:junit:4.13.2")
     debugImplementation("androidx.compose.ui:ui-tooling")
+}
+
+// ---- Reporte de cobertura (./gradlew jacocoReporte) ----
+// Se mide solo la lógica: se excluye UI (Compose), tema, navegación, notificaciones,
+// utilidades de Android y las clases que dependen de Context/DataStore/Room.
+tasks.register<JacocoReport>("jacocoReporte") {
+    group = "verification"
+    description = "Ejecuta los tests unitarios y genera el reporte de cobertura de la lógica"
+    dependsOn("testDebugUnitTest")
+
+    val build = layout.buildDirectory.get().asFile
+    val excluidos = listOf(
+        "**/R.class", "**/R\$*.class", "**/BuildConfig.*", "**/Manifest*.*",
+        "**/ui/screens/**", "**/ui/components/**", "**/ui/navigation/**", "**/ui/theme/**",
+        "**/notif/**", "**/util/**", "**/data/local/**", "**/data/remote/Servidores*",
+        "**/repository/PreferenciasRepository*",
+        "**/MainActivity*", "**/ClorApp*", "**/*ComposableSingletons*", "**/*\$\$inlined*"
+    )
+
+    reports {
+        html.required.set(true)
+        xml.required.set(true)
+    }
+    classDirectories.setFrom(fileTree("$build/tmp/kotlin-classes/debug") { exclude(excluidos) })
+    sourceDirectories.setFrom(files("src/main/java"))
+    executionData.setFrom(fileTree(build) { include("outputs/unit_test_code_coverage/debugUnitTest/*.exec") })
 }
