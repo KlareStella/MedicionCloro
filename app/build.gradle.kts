@@ -7,6 +7,12 @@ plugins {
     id("jacoco")
 }
 
+// Contraseñas del keystore (archivo keystore.properties en la raíz, NO se sube a GitHub)
+val keystoreProps = Properties().apply {
+    val f = rootProject.file("keystore.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
+}
+
 // IP del PC donde corren los microservicios (solo para el teléfono físico).
 // Se define en local.properties:  ms.host=192.168.1.50
 val msHost: String = Properties().let { props ->
@@ -27,9 +33,22 @@ android {
         versionName = "1.0"
         buildConfigField("String", "MS_HOST", "\"$msHost\"")
     }
+
+    signingConfigs {
+        create("release") {
+            storeFile = file("keystore.jks")
+            storePassword = keystoreProps.getProperty("storePassword")
+            keyAlias = keystoreProps.getProperty("keyAlias")
+            keyPassword = keystoreProps.getProperty("keyPassword")
+        }
+    }
+
     buildTypes {
         debug { enableUnitTestCoverage = true }   // genera datos de cobertura al correr los tests
-        release { isMinifyEnabled = false }
+        release {
+            isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("release")
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

@@ -6,4 +6,23 @@
 /app/build
 .DS_Store
 
-/data/
+*.jks
+*.keystore
+app/keystore/
+keystore.properties
+
+*.jks
+*.keystore
+app/keystore/
+keystore.properties
+data/*.mv.db
+app/release/baselineProfiles/
+app/release/output-metadata.json
+
+*.jks
+*.keystore
+app/keystore/
+keystore.properties
+data/*.mv.db
+app/release/baselineProfiles/
+app/release/output-metadata.json
