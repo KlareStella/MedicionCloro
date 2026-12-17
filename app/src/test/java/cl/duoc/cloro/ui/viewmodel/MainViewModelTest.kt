@@ -139,7 +139,7 @@ class MainViewModelTest {
     @Test fun iniciarSesionLaGuardaYRefresca() {
         val vm = crearVm()
 
-        vm.iniciarSesion("luis", Perfil.OPERARIO)
+        vm.iniciarSesion(Sesion("luis", Perfil.OPERARIO))
 
         assertEquals(Sesion("luis", Perfil.OPERARIO), vm.sesion.value)
         coVerify(exactly = 1) { prefs.guardarSesion(Sesion("luis", Perfil.OPERARIO)) }

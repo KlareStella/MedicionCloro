@@ -57,3 +57,23 @@ data class ClimaActual(
     @SerializedName("temperature_2m") val temperatura: Double?,
     @SerializedName("relative_humidity_2m") val humedad: Double?
 )
+
+// ---- ms-usuarios ----
+data class UsuarioDto(val id: Long, val nombre: String, val correo: String, val perfil: String)
+data class RegistroRequest(val nombre: String, val correo: String, val clave: String)
+data class LoginRequest(val correo: String, val clave: String)
+data class RecuperarRequest(val correo: String)
+data class RestablecerRequest(val correo: String, val codigo: String, val nuevaClave: String)
+data class PerfilRequest(
+    val nombre: String,
+    val correo: String,
+    val claveActual: String? = null,
+    val nuevaClave: String? = null
+)
+data class RolRequest(val perfil: String)
+data class RecuperacionDto(val mensaje: String, val codigo: String)
+
+/** Un perfil desconocido se trata como el de menos privilegios. */
+fun UsuarioDto.perfilEnum(): Perfil = Perfil.entries.firstOrNull { it.name == perfil } ?: Perfil.OPERARIO
+
+fun UsuarioDto.toSesion() = Sesion(usuario = nombre, perfil = perfilEnum(), id = id, correo = correo)

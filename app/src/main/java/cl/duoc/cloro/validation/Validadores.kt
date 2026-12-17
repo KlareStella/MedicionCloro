@@ -29,6 +29,21 @@ object Validadores {
         else -> null
     }
 
+    fun claveLogin(valor: String): String? =
+        if (valor.isEmpty()) "La clave es obligatoria" else null
+
+    fun claveRepetida(clave: String, repetida: String): String? =
+        if (clave != repetida) "Las claves no coinciden" else null
+
+    /** La clave nueva del perfil es opcional: vacía significa "no cambiar". */
+    fun claveNuevaOpcional(valor: String): String? = if (valor.isEmpty()) null else clave(valor)
+
+    fun claveActualSiCambia(claveNueva: String, claveActual: String): String? =
+        if (claveNueva.isNotEmpty() && claveActual.isEmpty()) "Ingresa tu clave actual para cambiarla" else null
+
+    fun codigo(valor: String): String? =
+        if (valor.trim().length != 6 || !valor.trim().all { it.isDigit() }) "El código tiene 6 dígitos" else null
+
     fun terminos(aceptado: Boolean): String? =
         if (!aceptado) "Debes aceptar para continuar" else null
 

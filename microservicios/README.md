@@ -1,21 +1,22 @@
 # Microservicios · Medición de Cloro (DSY1105)
 
-Dos microservicios Spring Boot 3.3 (Java 17, Maven) con base de datos propia cada uno.
+Tres microservicios Spring Boot 3.3 (Java 17, Maven) con base de datos propia cada uno.
 
 | Servicio | Puerto | Responsabilidad | BD (H2 en archivo) |
 |---|---|---|---|
 | `ms-mediciones` | 8081 | Puntos y mediciones de cloro (sensor simulado cada 5 min) | `./data/mediciones` |
 | `ms-acciones` | 8082 | CRUD de acciones correctivas | `./data/acciones` |
+| `ms-usuarios` | 8083 | Registro, login, recuperación de clave, perfil y roles | `./data/usuarios` |
 
 ## Cómo ejecutarlos
-1. Abrir cada carpeta (`ms-mediciones`, `ms-acciones`) como proyecto Maven en IntelliJ.
-2. Ejecutar `MsMedicionesApplication` y `MsAccionesApplication`.
+1. Abrir cada carpeta (`ms-mediciones`, `ms-acciones`, `ms-usuarios`) como proyecto Maven en IntelliJ.
+2. Ejecutar `MsMedicionesApplication`, `MsAccionesApplication` y `MsUsuariosApplication`.
    También por consola: `mvn spring-boot:run` dentro de cada carpeta.
 3. Al primer arranque `ms-mediciones` carga 9 puntos y 24 h de mediciones.
-4. Consola H2 (opcional): `http://localhost:8081/h2-console` o `:8082/h2-console`,
-   JDBC URL `jdbc:h2:file:./data/mediciones` (o `acciones`), usuario `sa`, sin clave.
+4. Consola H2 (opcional): `http://localhost:8081/h2-console` (`:8082`, `:8083`),
+   JDBC URL `jdbc:h2:file:./data/mediciones` (o `acciones`, `usuarios`), usuario `sa`, sin clave.
 
-**Usar MySQL:** crear `cloro_mediciones` y `cloro_acciones`, poner la clave en
+**Usar MySQL:** crear `cloro_mediciones`, `cloro_acciones` y `cloro_usuarios`, poner la clave en
 `application-mysql.properties` y ejecutar con `--spring.profiles.active=mysql`.
 
 ## Endpoints
@@ -37,7 +38,22 @@ Dos microservicios Spring Boot 3.3 (Java 17, Maven) con base de datos propia cad
 | PUT | `/api/acciones/{id}` | Actualiza |
 | DELETE | `/api/acciones/{id}` | Elimina (204) |
 
-Los campos JSON coinciden con la app: `puntoId, tipo, descripcion, usuario, perfil, resuelta, timestamp, fotoUri, latitud, longitud`.
+### ms-usuarios (`:8083`)
+| Método | Ruta | Descripción | Respuestas |
+|---|---|---|---|
+| POST | `/api/usuarios/registro` | `{nombre, correo, clave}` → crea un Operario | 201 / 400 / 409 |
+| POST | `/api/usuarios/login` | `{correo, clave}` | 200 / 401 |
+| POST | `/api/usuarios/recuperar` | `{correo}` → devuelve un código de 6 dígitos (demo, vigente 10 min) | 200 / 404 |
+| POST | `/api/usuarios/restablecer` | `{correo, codigo, nuevaClave}` | 200 / 400 / 404 |
+| GET | `/api/usuarios/{id}` | Un usuario | 200 / 404 |
+| PUT | `/api/usuarios/{id}` | Editar perfil `{nombre, correo, claveActual?, nuevaClave?}` | 200 / 400 / 401 / 409 |
+| GET | `/api/usuarios` | Lista (header `X-Admin-Id` de un administrador) | 200 / 403 |
+| PUT | `/api/usuarios/{id}/rol` | `{perfil}` (header `X-Admin-Id`) | 200 / 400 / 403 / 404 |
+| DELETE | `/api/usuarios/{id}` | Elimina (header `X-Admin-Id`) | 204 / 400 / 403 / 404 |
+
+Las claves se guardan con PBKDF2-HMAC-SHA256 y sal aleatoria. Al primer arranque se crean 4 usuarios de demostración (uno por rol); ver el README principal.
+
+Los campos JSON de acciones coinciden con la app: `puntoId, tipo, descripcion, usuario, perfil, resuelta, timestamp, fotoUri, latitud, longitud`.
 
 ## Prueba rápida
 ```bash

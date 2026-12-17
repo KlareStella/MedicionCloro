@@ -59,3 +59,16 @@ class DtosTest {
         assertNull(d.fotoUri)
     }
 }
+
+class UsuarioDtoTest {
+    @Test fun perfilConocidoSeConvierteAlEnum() =
+        org.junit.Assert.assertEquals(Perfil.ADMINISTRADOR, UsuarioDto(1, "A", "a@a.cl", "ADMINISTRADOR").perfilEnum())
+
+    @Test fun perfilDesconocidoCaeEnOperario() =
+        org.junit.Assert.assertEquals(Perfil.OPERARIO, UsuarioDto(1, "A", "a@a.cl", "XYZ").perfilEnum())
+
+    @Test fun toSesionCopiaIdNombreCorreoYPerfil() {
+        val s = UsuarioDto(7, "Ana", "ana@cloro.cl", "SUPERVISOR").toSesion()
+        org.junit.Assert.assertEquals(Sesion("Ana", Perfil.SUPERVISOR, 7, "ana@cloro.cl"), s)
+    }
+}

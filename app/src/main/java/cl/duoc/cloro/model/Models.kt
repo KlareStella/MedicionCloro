@@ -7,7 +7,8 @@ import androidx.room.PrimaryKey
 enum class Perfil(val etiqueta: String) {
     OPERARIO("Operario"),
     SUPERVISOR("Supervisor"),
-    JEFATURA("Jefatura")
+    JEFATURA("Jefatura"),
+    ADMINISTRADOR("Administrador")
 }
 
 enum class Estado(val etiqueta: String) {
@@ -77,7 +78,21 @@ data class PuntoConEstado(val punto: PuntoEntity, val ultima: MedicionEntity?) {
     val estado: Estado? get() = ultima?.let { Rangos.estadoDe(it.nivel) }
 }
 
-data class Sesion(val usuario: String, val perfil: Perfil) {
-    fun puedeModificar(accion: AccionEntity): Boolean =
-        perfil == Perfil.SUPERVISOR || (perfil == Perfil.OPERARIO && accion.usuario == usuario)
+/**
+ * Sesión activa. Los privilegios no se deciden aquí con `if`: se delegan al objeto [Usuario]
+ * que corresponde al perfil (polimorfismo), ver Usuarios.kt.
+ */
+data class Sesion(
+    val usuario: String,
+    val perfil: Perfil,
+    val id: Long = 0,
+    val correo: String = ""
+) {
+    private val rol: Usuario get() = Usuario.crear(perfil, usuario)
+
+    fun puedeModificar(accion: AccionEntity): Boolean = rol.puedeModificar(accion)
+    fun puedeRegistrarAcciones(): Boolean = rol.puedeRegistrarAcciones()
+    fun puedeResolverDesviaciones(): Boolean = rol.puedeResolverDesviaciones()
+    fun puedeVerResumen(): Boolean = rol.puedeVerResumen()
+    fun puedeAdministrarUsuarios(): Boolean = rol.puedeAdministrarUsuarios()
 }

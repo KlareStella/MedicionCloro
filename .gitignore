@@ -6,23 +6,13 @@
 /app/build
 .DS_Store
 
-*.jks
-*.keystore
-app/keystore/
-keystore.properties
 
-*.jks
-*.keystore
-app/keystore/
-keystore.properties
 data/*.mv.db
 app/release/baselineProfiles/
 app/release/output-metadata.json
 
-*.jks
-*.keystore
-app/keystore/
-keystore.properties
 data/*.mv.db
 app/release/baselineProfiles/
 app/release/output-metadata.json
+
+# El keystore de PRUEBA (app/keystore.jks) y keystore.properties SÍ se suben: lo exige la pauta de la EFT.

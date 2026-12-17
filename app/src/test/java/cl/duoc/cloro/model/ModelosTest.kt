@@ -34,3 +34,55 @@ class ModelosTest {
     @Test fun jefaturaSoloConsulta() =
         assertFalse(Sesion("jefa", Perfil.JEFATURA).puedeModificar(accionDe("jefa")))
 }
+class RolesTest {
+
+    private fun accionDe(usuario: String) = AccionEntity(
+        puntoId = 1, tipo = "Control de cloro", descripcion = "Descripción de prueba",
+        usuario = usuario, perfil = "OPERARIO", resuelta = false, timestamp = 0L
+    )
+
+    @Test fun laFabricaDevuelveLaSubclaseDelPerfil() {
+        assertTrue(Usuario.crear(Perfil.OPERARIO, "a") is Operario)
+        assertTrue(Usuario.crear(Perfil.SUPERVISOR, "a") is Supervisor)
+        assertTrue(Usuario.crear(Perfil.JEFATURA, "a") is Jefatura)
+        assertTrue(Usuario.crear(Perfil.ADMINISTRADOR, "a") is Administrador)
+    }
+
+    @Test fun cadaSubclaseReportaSuPerfil() {
+        Perfil.entries.forEach { assertEquals(it, Usuario.crear(it, "x").perfil) }
+    }
+
+    @Test fun administradorSoloAdministraUsuariosYVeResumen() {
+        val admin = Administrador("root")
+        assertTrue(admin.puedeAdministrarUsuarios())
+        assertTrue(admin.puedeVerResumen())
+        assertFalse(admin.puedeRegistrarAcciones())
+        assertFalse(admin.puedeModificar(accionDe("root")))
+    }
+
+    @Test fun soloElAdministradorAdministraUsuarios() {
+        listOf(Perfil.OPERARIO, Perfil.SUPERVISOR, Perfil.JEFATURA).forEach {
+            assertFalse(Usuario.crear(it, "x").puedeAdministrarUsuarios())
+        }
+    }
+
+    @Test fun privilegiosDeOperarioSupervisorYJefatura() {
+        assertTrue(Operario("a").puedeRegistrarAcciones())
+        assertFalse(Operario("a").puedeVerResumen())
+        assertTrue(Supervisor("a").puedeResolverDesviaciones())
+        assertFalse(Operario("a").puedeResolverDesviaciones())
+        assertFalse(Jefatura("a").puedeRegistrarAcciones())
+        assertTrue(Jefatura("a").puedeVerResumen())
+    }
+
+    @Test fun sesionDelegaLosPrivilegiosEnElRol() {
+        val s = Sesion("ana", Perfil.SUPERVISOR, id = 3, correo = "ana@cloro.cl")
+        assertTrue(s.puedeResolverDesviaciones())
+        assertTrue(s.puedeVerResumen())
+        assertFalse(s.puedeAdministrarUsuarios())
+        assertTrue(Sesion("root", Perfil.ADMINISTRADOR).puedeAdministrarUsuarios())
+    }
+
+    @Test fun toStringIncluyeNombreYEtiquetaDelPerfil() =
+        assertEquals("Luis (Operario)", Operario("Luis").toString())
+}

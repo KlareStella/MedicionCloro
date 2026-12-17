@@ -1,24 +1,56 @@
 package cl.duoc.cloro.ui.viewmodel
 
-import cl.duoc.cloro.model.Perfil
+// ---- Inicio de sesión ----
+data class LoginUiState(val correo: String = "", val clave: String = "")
+data class LoginErrores(val correo: String? = null, val clave: String? = null)
 
-
-
-
-
-data class LoginUiState(
+// ---- Registro de usuario ----
+data class RegistroUiState(
     val nombre: String = "",
     val correo: String = "",
     val clave: String = "",
-    val perfil: Perfil = Perfil.OPERARIO,
+    val repetir: String = "",
     val aceptaTerminos: Boolean = false
 )
 
-data class LoginErrores(
+data class RegistroErrores(
     val nombre: String? = null,
     val correo: String? = null,
     val clave: String? = null,
+    val repetir: String? = null,
     val terminos: String? = null
+)
+
+// ---- Recuperación de clave (paso 1: correo, paso 2: código + clave nueva) ----
+data class RecuperarUiState(
+    val correo: String = "",
+    val codigo: String = "",
+    val nuevaClave: String = "",
+    val repetir: String = ""
+)
+
+data class RecuperarErrores(
+    val correo: String? = null,
+    val codigo: String? = null,
+    val nuevaClave: String? = null,
+    val repetir: String? = null
+)
+
+// ---- Modificación de perfil ----
+data class PerfilUiState(
+    val nombre: String = "",
+    val correo: String = "",
+    val claveActual: String = "",
+    val nuevaClave: String = "",
+    val repetir: String = ""
+)
+
+data class PerfilErrores(
+    val nombre: String? = null,
+    val correo: String? = null,
+    val claveActual: String? = null,
+    val nuevaClave: String? = null,
+    val repetir: String? = null
 )
 
 // ---- Formulario de registro de acción ----

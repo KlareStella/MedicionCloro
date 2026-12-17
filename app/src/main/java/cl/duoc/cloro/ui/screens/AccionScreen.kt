@@ -1,6 +1,5 @@
 package cl.duoc.cloro.ui.screens
 
-import cl.duoc.cloro.model.Perfil
 import cl.duoc.cloro.ui.components.CampoValidado
 import cl.duoc.cloro.ui.components.ImagenEvidencia
 import cl.duoc.cloro.ui.components.Pantalla
@@ -230,7 +229,7 @@ fun AccionScreen(
             }
 
             // Solo el supervisor puede dar por resuelta una desviación.
-            if (sesion?.perfil == Perfil.SUPERVISOR) {
+            if (sesion?.puedeResolverDesviaciones() == true) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = estado.resuelta, onCheckedChange = form::onResuelta)
                     Text("Desviación resuelta (cierra la alerta)")
