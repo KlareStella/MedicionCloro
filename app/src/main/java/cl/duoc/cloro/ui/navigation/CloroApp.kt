@@ -2,7 +2,6 @@
 
 package cl.duoc.cloro.ui.navigation
 
-import cl.duoc.cloro.model.Perfil
 import cl.duoc.cloro.model.Sesion
 import cl.duoc.cloro.ui.components.LocalMenu
 import cl.duoc.cloro.ui.screens.AccionScreen
@@ -11,6 +10,10 @@ import cl.duoc.cloro.ui.screens.BitacoraScreen
 import cl.duoc.cloro.ui.screens.DetalleScreen
 import cl.duoc.cloro.ui.screens.HomeScreen
 import cl.duoc.cloro.ui.screens.LoginScreen
+import cl.duoc.cloro.ui.screens.PerfilScreen
+import cl.duoc.cloro.ui.screens.RecuperarScreen
+import cl.duoc.cloro.ui.screens.RegistroScreen
+import cl.duoc.cloro.ui.screens.UsuariosScreen
 import cl.duoc.cloro.ui.screens.ResumenScreen
 import cl.duoc.cloro.ui.viewmodel.MainViewModel
 import androidx.compose.animation.core.tween
@@ -31,6 +34,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.Assessment
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.ManageAccounts
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Opacity
 import androidx.compose.material3.Badge
@@ -101,7 +106,8 @@ private fun CloroNavegacion(vm: MainViewModel, ancho: WindowWidthSizeClass) {
 
     val permanente = ancho == WindowWidthSizeClass.Expanded
     val enPestanas = ruta in AppRoutes.PESTANAS && sesion != null
-    val perfil = sesion?.perfil ?: Perfil.OPERARIO
+    val verResumen = sesion?.puedeVerResumen() == true
+    val verUsuarios = sesion?.puedeAdministrarUsuarios() == true
     val nAlertas = alertas.count { it.activa }
 
     val irAPestana: (String) -> Unit = { destino ->
@@ -121,7 +127,7 @@ private fun CloroNavegacion(vm: MainViewModel, ancho: WindowWidthSizeClass) {
         gesturesEnabled = enPestanas && !permanente,
         drawerContent = {
             ModalDrawerSheet {
-                ItemsDrawer(ruta, sesion, perfil, nAlertas, irAPestana, salir)
+                ItemsDrawer(ruta, sesion, verResumen, verUsuarios, nAlertas, irAPestana, salir)
             }
         }
     ) {
@@ -129,13 +135,13 @@ private fun CloroNavegacion(vm: MainViewModel, ancho: WindowWidthSizeClass) {
             Scaffold(
                 snackbarHost = { SnackbarHost(snack) },
                 bottomBar = {
-                    if (enPestanas && !permanente) BarraInferior(ruta, perfil, nAlertas, irAPestana)
+                    if (enPestanas && !permanente) BarraInferior(ruta, verResumen, nAlertas, irAPestana)
                 }
             ) { pad ->
                 Row(Modifier.padding(pad).fillMaxSize()) {
                     if (enPestanas && permanente) {
                         PermanentDrawerSheet(Modifier.fillMaxHeight().width(280.dp)) {
-                            ItemsDrawer(ruta, sesion, perfil, nAlertas, irAPestana, salir)
+                            ItemsDrawer(ruta, sesion, verResumen, verUsuarios, nAlertas, irAPestana, salir)
                         }
                     }
                     NavHost(
@@ -148,10 +154,37 @@ private fun CloroNavegacion(vm: MainViewModel, ancho: WindowWidthSizeClass) {
                         popExitTransition = { fadeOut(tween(200)) + slideOutHorizontally(tween(300)) { it / 8 } }
                     ) {
                         composable(AppRoutes.LOGIN) {
-                            LoginScreen(onEntrar = { usuario, p ->
-                                vm.iniciarSesion(usuario, p)
-                                nav.navigate(AppRoutes.HOME) { popUpTo(AppRoutes.LOGIN) { inclusive = true } }
-                            })
+                            LoginScreen(
+                                onEntrar = { nueva ->
+                                    vm.iniciarSesion(nueva)
+                                    nav.navigate(AppRoutes.HOME) { popUpTo(AppRoutes.LOGIN) { inclusive = true } }
+                                },
+                                onRegistro = { nav.navigate(AppRoutes.REGISTRO) },
+                                onRecuperar = { nav.navigate(AppRoutes.RECUPERAR) }
+                            )
+                        }
+                        composable(AppRoutes.REGISTRO) {
+                            RegistroScreen(
+                                onBack = { nav.popBackStack() },
+                                onRegistrado = { nueva ->
+                                    vm.iniciarSesion(nueva)
+                                    nav.navigate(AppRoutes.HOME) { popUpTo(AppRoutes.LOGIN) { inclusive = true } }
+                                }
+                            )
+                        }
+                        composable(AppRoutes.RECUPERAR) {
+                            RecuperarScreen(
+                                onBack = { nav.popBackStack() },
+                                onListo = {
+                                    vm.mensajes.tryEmit("Clave actualizada. Ya puedes ingresar")
+                                    nav.popBackStack()
+                                }
+                            )
+                        }
+                        composable(AppRoutes.PERFIL) { PerfilScreen(vm) }
+                        composable(AppRoutes.USUARIOS) {
+                            // El menú solo muestra esta pantalla al administrador; aquí se vuelve a comprobar.
+                            if (verUsuarios) UsuariosScreen(vm)
                         }
                         composable(AppRoutes.HOME) {
                             HomeScreen(
@@ -206,7 +239,8 @@ private fun CloroNavegacion(vm: MainViewModel, ancho: WindowWidthSizeClass) {
 private fun ItemsDrawer(
     ruta: String,
     sesion: Sesion?,
-    perfil: Perfil,
+    verResumen: Boolean,
+    verUsuarios: Boolean,
     nAlertas: Int,
     onIr: (String) -> Unit,
     onSalir: () -> Unit
@@ -243,7 +277,7 @@ private fun ItemsDrawer(
         onClick = { onIr(AppRoutes.BITACORA) },
         modifier = Modifier.padding(padding)
     )
-    if (perfil != Perfil.OPERARIO) {
+    if (verResumen) {
         NavigationDrawerItem(
             label = { Text("Resumen e históricos") },
             icon = { Icon(Icons.Filled.Assessment, contentDescription = null) },
@@ -252,7 +286,23 @@ private fun ItemsDrawer(
             modifier = Modifier.padding(padding)
         )
     }
+    if (verUsuarios) {
+        NavigationDrawerItem(
+            label = { Text("Usuarios") },
+            icon = { Icon(Icons.Filled.ManageAccounts, contentDescription = null) },
+            selected = ruta == AppRoutes.USUARIOS,
+            onClick = { onIr(AppRoutes.USUARIOS) },
+            modifier = Modifier.padding(padding)
+        )
+    }
     HorizontalDivider(Modifier.padding(vertical = 8.dp))
+    NavigationDrawerItem(
+        label = { Text("Mi perfil") },
+        icon = { Icon(Icons.Filled.Person, contentDescription = null) },
+        selected = ruta == AppRoutes.PERFIL,
+        onClick = { onIr(AppRoutes.PERFIL) },
+        modifier = Modifier.padding(padding)
+    )
     NavigationDrawerItem(
         label = { Text("Cerrar sesión") },
         icon = { Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null) },
@@ -263,7 +313,7 @@ private fun ItemsDrawer(
 }
 
 @Composable
-private fun BarraInferior(ruta: String, perfil: Perfil, nAlertas: Int, onIr: (String) -> Unit) {
+private fun BarraInferior(ruta: String, verResumen: Boolean, nAlertas: Int, onIr: (String) -> Unit) {
     NavigationBar {
         NavigationBarItem(
             selected = ruta == AppRoutes.HOME,
@@ -287,7 +337,7 @@ private fun BarraInferior(ruta: String, perfil: Perfil, nAlertas: Int, onIr: (St
             icon = { Icon(Icons.Filled.Edit, contentDescription = null) },
             label = { Text("Bitácora") }
         )
-        if (perfil != Perfil.OPERARIO) {
+        if (verResumen) {
             NavigationBarItem(
                 selected = ruta == AppRoutes.RESUMEN,
                 onClick = { onIr(AppRoutes.RESUMEN) },

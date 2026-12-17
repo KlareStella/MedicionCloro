@@ -56,7 +56,7 @@ fun DetalleContenido(vm: MainViewModel, id: Int, onRegistrar: () -> Unit, modifi
 
     val actual = hist.firstOrNull()
     val estado = actual?.let { Rangos.estadoDe(it.nivel) }
-    val puedeRegistrar = sesion?.perfil != Perfil.JEFATURA
+    val puedeRegistrar = sesion?.puedeRegistrarAcciones() == true
     val colorNivel by animateColorAsState(colorEstado(estado), tween(600), label = "colorNivelDetalle")
 
     LazyColumn(

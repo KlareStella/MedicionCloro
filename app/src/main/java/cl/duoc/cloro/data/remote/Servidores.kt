@@ -11,6 +11,7 @@ import cl.duoc.cloro.BuildConfig
 object Servidores {
     const val PUERTO_MEDICIONES = 8081
     const val PUERTO_ACCIONES = 8082
+    const val PUERTO_USUARIOS = 8083
     const val CLIMA = "https://api.open-meteo.com/"
 
     fun esEmulador(): Boolean =
@@ -28,4 +29,5 @@ object Servidores {
 
     val mediciones: String get() = "http://$host:$PUERTO_MEDICIONES/api/"
     val acciones: String get() = "http://$host:$PUERTO_ACCIONES/api/"
+    val usuarios: String get() = "http://$host:$PUERTO_USUARIOS/api/"
 }

@@ -6,11 +6,13 @@ import cl.duoc.cloro.data.remote.ClimaApi
 import cl.duoc.cloro.data.remote.ClorApi
 import cl.duoc.cloro.data.remote.Servidores
 import cl.duoc.cloro.data.remote.SinConexionInterceptor
+import cl.duoc.cloro.data.remote.UsuariosApi
 import cl.duoc.cloro.notif.ChequeoCloroWorker
 import cl.duoc.cloro.notif.Notificador
 import cl.duoc.cloro.repository.ClimaRepository
 import cl.duoc.cloro.repository.ClorRepository
 import cl.duoc.cloro.repository.PreferenciasRepository
+import cl.duoc.cloro.repository.UsuariosRepository
 import android.app.Application
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
@@ -31,6 +33,9 @@ class ClorApp : Application() {
     lateinit var preferencias: PreferenciasRepository
         private set
 
+    lateinit var usuariosRepo: UsuariosRepository
+        private set
+
     override fun onCreate() {
         super.onCreate()
 
@@ -48,11 +53,13 @@ class ClorApp : Application() {
 
         val medicionesApi = retrofit(Servidores.mediciones).create(ClorApi::class.java)
         val accionesApi = retrofit(Servidores.acciones).create(AccionesApi::class.java)
+        val usuariosApi = retrofit(Servidores.usuarios).create(UsuariosApi::class.java)
         val climaApi = retrofit(Servidores.CLIMA).create(ClimaApi::class.java)
 
         repo = ClorRepository(ClorDb.getDatabase(this).dao(), medicionesApi, accionesApi)
         climaRepo = ClimaRepository(climaApi)
         preferencias = PreferenciasRepository(applicationContext)
+        usuariosRepo = UsuariosRepository(usuariosApi)
 
         Notificador.crearCanal(this)
         val trabajo = PeriodicWorkRequestBuilder<ChequeoCloroWorker>(15, TimeUnit.MINUTES).build()

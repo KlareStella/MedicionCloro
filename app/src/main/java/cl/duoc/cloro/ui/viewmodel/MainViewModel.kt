@@ -5,7 +5,6 @@ import cl.duoc.cloro.data.remote.Simulador
 import cl.duoc.cloro.model.AccionEntity
 import cl.duoc.cloro.model.AlertaEntity
 import cl.duoc.cloro.model.ClimaActual
-import cl.duoc.cloro.model.Perfil
 import cl.duoc.cloro.model.PuntoConEstado
 import cl.duoc.cloro.model.Sesion
 import cl.duoc.cloro.notif.Notificador
@@ -110,11 +109,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { preferencias.guardarSoloProblemas(valor) }
     }
 
-    fun iniciarSesion(usuario: String, perfil: Perfil) {
-        val nueva = Sesion(usuario, perfil)
+    fun iniciarSesion(nueva: Sesion) {
         _sesion.value = nueva
         viewModelScope.launch { preferencias.guardarSesion(nueva) }
         refrescar()
+    }
+
+    /** Se usa tras editar el perfil: actualiza nombre, correo y perfil sin volver a refrescar los datos. */
+    fun actualizarSesion(nueva: Sesion) {
+        _sesion.value = nueva
+        viewModelScope.launch { preferencias.guardarSesion(nueva) }
     }
 
     fun cerrarSesion() {
